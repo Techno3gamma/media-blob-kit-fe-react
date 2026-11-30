@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { api, API_BASE_URL } from '@/api/client'
-import type { FileItem, Project, PaginatedResponse } from '@/types/api'
+import type { FileItem, Project, PaginatedResponse, VariantConfig } from '@/types/api'
 import { formatDate, formatBytes } from '@/lib/utils'
 import { useToast } from '@/context/ToastContext'
 import { Input } from '@/components/ui/input'
@@ -22,6 +22,30 @@ import {
   Copy,
   Check,
 } from 'lucide-react'
+
+const absoluteUrl = (url: string) => url.startsWith('http') ? url : `${API_BASE_URL}${url}`
+
+// Dimensions are only an estimate: the API does not return variant byte sizes.
+const variantSize = (config?: VariantConfig) => {
+  const width = config?.width ?? config?.max_width
+  const height = config?.height ?? config?.max_height
+  if (width && height) return width * height
+  return width || height ? (width ?? height)! ** 2 : Infinity
+}
+
+const previewUrls = (file: FileItem, project?: Project) => {
+  const variants = Object.entries(file.variants || {})
+    .filter(([, url]) => Boolean(url))
+    .sort(([a], [b]) => variantSize(project?.settings.variants?.[a]) - variantSize(project?.settings.variants?.[b]))
+    .map(([, url]) => absoluteUrl(url))
+  return [...new Set([...variants, absoluteUrl(file.url)])]
+}
+
+const ImagePreview: React.FC<{ urls: string[]; alt: string; className: string; onClick?: () => void }> = ({ urls, alt, className, onClick }) => {
+  const [index, setIndex] = useState(0)
+  if (index >= urls.length) return <ImageIcon className="h-10 w-10 text-muted-foreground/60" aria-label={`Preview unavailable for ${alt}`} />
+  return <img src={urls[index]} alt={alt} className={className} loading="lazy" onClick={onClick} onError={() => setIndex((current) => current + 1)} />
+}
 
 export const MediaManager: React.FC = () => {
   const { toast } = useToast()
@@ -368,6 +392,7 @@ export const MediaManager: React.FC = () => {
             {files.map((file) => {
               const isImg = file.mime_type.startsWith('image/') || /\.(svg|webp|avif|png|jpe?g|gif|bmp|tiff?)$/i.test(file.filename)
               const fullUrl = file.url.startsWith('http') ? file.url : `${API_BASE_URL}${file.url}`
+              const urls = previewUrls(file, projects.find((project) => project.id === file.project_id))
               const isSelected = selectedFileIds.has(file.id)
 
               return (
@@ -393,11 +418,11 @@ export const MediaManager: React.FC = () => {
                     </button>
 
                     {isImg ? (
-                      <img
-                        src={fullUrl}
+                      <ImagePreview
+                        key={urls.join('|')}
+                        urls={urls}
                         alt={file.filename}
                         className="w-full h-full object-contain p-2 transition-transform duration-200 group-hover:scale-105 cursor-pointer"
-                        loading="lazy"
                         onClick={() => setLightboxFile(file)}
                       />
                     ) : (
@@ -506,8 +531,9 @@ export const MediaManager: React.FC = () => {
           <div className="space-y-4 pt-1">
             {/* Main Preview Container */}
             <div className="h-72 bg-black/60 rounded-xl border border-border/80 flex items-center justify-center p-4 overflow-hidden relative">
-              <img
-                src={lightboxFile.url.startsWith('http') ? lightboxFile.url : `${API_BASE_URL}${lightboxFile.url}`}
+              <ImagePreview
+                key={previewUrls(lightboxFile, projects.find((project) => project.id === lightboxFile.project_id)).join('|')}
+                urls={previewUrls(lightboxFile, projects.find((project) => project.id === lightboxFile.project_id))}
                 alt={lightboxFile.filename}
                 className="max-h-full max-w-full object-contain drop-shadow-md"
               />
