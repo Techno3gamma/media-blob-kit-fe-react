@@ -44,7 +44,7 @@ const VARIANT_PRESETS: { label: string; name: string; config: VariantConfig }[] 
   { label: 'Social OG (1200×628)', name: 'og', config: { width: 1200, height: 628, fit: 'cover', format: 'jpg', quality: 85 } },
 ]
 
-const FORMAT_OPTIONS = ['webp', 'jpg', 'png', 'avif', 'original']
+const FORMAT_OPTIONS = ['webp', 'jpg', 'png', 'avif', 'gif', 'tiff', 'bmp', 'ico', 'exr', 'hdr', 'tga', 'qoi', 'pnm', 'ff', 'original']
 const FIT_OPTIONS = ['cover', 'contain', 'fill', 'inside']
 
 // ── Variant Editor Card ─────────────────────────────────────────────────
@@ -134,7 +134,7 @@ const VariantEditorCard: React.FC<VariantEditorCardProps> = ({ name, config, onU
           <label className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">Format</label>
           <div className="relative">
             <select
-              value={config.format ?? 'webp'}
+              value={config.format === 'jpeg' ? 'jpg' : (config.format ?? 'original')}
               onChange={(e) => onUpdate(name, { ...config, format: e.target.value })}
               className="w-full h-7 text-xs font-mono appearance-none bg-background border border-border/80 rounded-md px-2 pr-6 focus:outline-none focus:ring-1 focus:ring-primary text-foreground cursor-pointer"
             >
@@ -162,10 +162,14 @@ const VariantEditorCard: React.FC<VariantEditorCardProps> = ({ name, config, onU
         </div>
       </div>
 
+      {config.format === 'gif' && <p className="text-xs text-muted-foreground">GIF variants are still images; animation is not preserved.</p>}
+      {config.format === 'ico' && <p className="text-xs text-muted-foreground">ICO images must be no larger than 256 × 256 pixels.</p>}
+      <p className="text-xs text-muted-foreground">Quality applies to JPEG output only.</p>
+
       {/* Quality Slider */}
       <div className="space-y-1">
         <div className="flex items-center justify-between">
-          <label className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">Quality</label>
+          <label className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">JPEG quality</label>
           <span className="text-[10px] font-mono text-primary font-semibold">{config.quality ?? 80}%</span>
         </div>
         <input
